@@ -1,0 +1,58 @@
+name: Build fill-translations
+
+on:
+  push:
+    branches:
+      - ci/build-fill-translations
+    paths:
+      - .github/workflows/build-fill-translations.yml
+      - tools/fill-translations/**
+  workflow_dispatch:
+    inputs:
+      os:
+        description: Runner OS to build on
+        required: true
+        type: choice
+        default: ubuntu-latest
+        options:
+          - ubuntu-latest
+          - macos-latest
+          - windows-latest
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  build:
+    runs-on: ${{ inputs.os || 'ubuntu-latest' }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7 # stable
+        with:
+          toolchain: 1.98.0
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+
+      - name: Build fill-translations
+        shell: bash
+        run: cargo build --release --manifest-path tools/fill-translations/Cargo.toml
+
+      - name: Stage binary
+        shell: bash
+        run: |
+          mkdir -p out
+          if [ -f target/release/fill-translations.exe ]; then
+            cp target/release/fill-translations.exe out/
+          else
+            cp target/release/fill-translations out/
+          fi
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: fill-translations-${{ inputs.os || 'ubuntu-latest' }}
+          path: out/
+          if-no-files-found: error
